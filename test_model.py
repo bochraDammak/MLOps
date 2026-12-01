@@ -5,7 +5,7 @@ import pandas as pd
 
 from model_pipeline import baseline_accuracy, get_model
 
-FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py"]
+FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py", "app.py"]
 
 
 def run_tool(args):
@@ -40,3 +40,12 @@ def test_quality_flake8():
 def test_security_bandit():
     result = run_tool(["bandit", "-ll", "-q"] + FILES)
     assert result.returncode == 0, result.stdout
+
+
+def test_retrain_logreg(tmp_path):
+    from model_pipeline import retrain
+
+    model, metrics = retrain(
+        "adult.data.csv", "logreg", {"max_iter": 200}, str(tmp_path / "m.joblib")
+    )
+    assert metrics["AUC"] > 0.5

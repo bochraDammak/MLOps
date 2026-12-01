@@ -137,7 +137,7 @@ def transform_data(df):
     """
     df = df.copy()
 
-    cat_cols = df.select_dtypes(include=["object"]).columns
+    cat_cols = df.select_dtypes(include=["object", "str"]).columns
     for col in cat_cols:
         if col != TARGET:
             df[col] = LabelEncoder().fit_transform(df[col])
@@ -287,6 +287,28 @@ def train_model(X_train, y_train, model_type="xgboost", tune=False):
     model.fit(X_train, y_train)
     print(f"[train_model] Modèle '{model_type}' entraîné.")
     return model
+
+
+def retrain(path, model_type="xgboost", params=None, model_path="model.joblib"):
+    """Réentraîne un modèle avec des hyperparamètres personnalisés.
+
+    Args:
+        path (str): chemin du CSV.
+        model_type (str): "logreg", "tree", "forest", "xgboost" ou "knn".
+        params (dict | None): hyperparamètres qui remplacent ceux par défaut.
+        model_path (str): fichier de sauvegarde.
+
+    Returns:
+        tuple: (modèle entraîné, dict de métriques)
+    """
+    X_train, X_test, y_train, y_test = prepare_data(path)
+    model = get_model(model_type)
+    if params:
+        model.set_params(**params)
+    model.fit(X_train, y_train)
+    metrics = evaluate_model(model, X_test, y_test)
+    save_model(model, model_path)
+    return model, metrics
 
 
 # --------------------------------------------------------------------------

@@ -15,7 +15,7 @@ import shutil
 from pathlib import Path
 
 # Seuls ces fichiers sont analysés (qualité et sécurité)
-FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py"]
+FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py", "app.py"]
 DATA_PATH = "adult.data.csv"
 MODEL_PATH = "model.joblib"
 
@@ -86,6 +86,11 @@ def evaluate_task(model, X_test, y_test):
     return evaluate_model(model, X_test, y_test)
 
 
+@task(name="Lancer l'API FastAPI")
+def start_api():
+    run([sys.executable, "-m", "uvicorn", "app:app", "--host", "127.0.0.1", "--port", "8000"])
+
+
 @flow(name="clean")
 def clean_flow():
     clean_project()
@@ -129,6 +134,11 @@ def all_flow():
     evaluate_task(model, X_test, y_test)
 
 
+@flow(name="api")
+def api_flow():
+    start_api()
+
+
 FLOWS = {
     "all": all_flow,
     "train": train_flow,
@@ -137,6 +147,7 @@ FLOWS = {
     "code": code_flow,
     "install": install_flow,
     "clean": clean_flow,
+    "api": api_flow,
 }
 
 if __name__ == "__main__":
