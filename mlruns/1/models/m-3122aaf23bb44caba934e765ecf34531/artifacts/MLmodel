@@ -1,0 +1,22 @@
+artifact_path: /home/bochra/ml_project/mlruns/1/models/m-3122aaf23bb44caba934e765ecf34531/artifacts
+flavors:
+  python_function:
+    data: model.ubj
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.xgboost
+    python_version: 3.12.3
+  xgboost:
+    code: null
+    data: model.ubj
+    model_class: xgboost.sklearn.XGBClassifier
+    model_format: ubj
+    xgb_version: 3.4.1
+mlflow_version: 3.18.0
+model_id: m-3122aaf23bb44caba934e765ecf34531
+model_size_bytes: 115724
+model_uuid: m-3122aaf23bb44caba934e765ecf34531
+prompts: null
+run_id: da092ed62b05415baf50ceb42103ae49
+utc_time_created: '2026-12-01 11:12:46.006327'

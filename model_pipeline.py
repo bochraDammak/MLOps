@@ -39,7 +39,12 @@ from sklearn.model_selection import (
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.preprocessing import LabelEncoder, StandardScaler
 from sklearn.tree import DecisionTreeClassifier
+import mlflow
+import mlflow.sklearn
 
+# Configuration MLflow
+mlflow.set_tracking_uri("sqlite:///mlflow.db")
+mlflow.set_experiment("Adult-Census-Income")
 # --------------------------------------------------------------------------
 # Constantes (issues du notebook)
 # --------------------------------------------------------------------------
@@ -238,20 +243,10 @@ def get_model(model_type="xgboost"):
     raise ValueError(f"Modèle inconnu '{model_type}'. Choix : {MODEL_CHOICES}")
 
 
+
 def train_model(X_train, y_train, model_type="xgboost", tune=False):
-    """Entraîne un modèle.
+    """Entraîne un modèle et enregistre l'expérience dans MLflow."""
 
-    Args:
-        X_train (pd.DataFrame): variables d'entraînement.
-        y_train (pd.Series): cible d'entraînement.
-        model_type (str): "logreg", "tree", "forest", "xgboost" ou "knn".
-        tune (bool): si True et model_type == "xgboost", optimise les
-            hyperparamètres avec RandomizedSearchCV (score = AUC, cv=3,
-            uniquement sur le train).
-
-    Returns:
-        Le modèle entraîné.
-    """
     if tune:
         if model_type != "xgboost":
             raise ValueError("L'optimisation (tune=True) n'est prévue que pour 'xgboost'.")
@@ -267,9 +262,12 @@ def train_model(X_train, y_train, model_type="xgboost", tune=False):
             "reg_alpha": [0, 1, 10],
             "reg_lambda": [1, 5, 10],
         }
+
         search = RandomizedSearchCV(
             XGBClassifier(
-                objective="binary:logistic", eval_metric="logloss", random_state=RANDOM_STATE
+                objective="binary:logistic",
+                eval_metric="logloss",
+                random_state=RANDOM_STATE,
             ),
             param_distributions=param_dist,
             n_iter=20,
@@ -278,15 +276,32 @@ def train_model(X_train, y_train, model_type="xgboost", tune=False):
             n_jobs=-1,
             random_state=RANDOM_STATE,
         )
-        search.fit(X_train, y_train)
-        print("[train_model] Meilleurs hyperparamètres :", search.best_params_)
-        print(f"[train_model] Meilleur AUC (CV) : {search.best_score_:.4f}")
-        return search.best_estimator_
 
-    model = get_model(model_type)
-    model.fit(X_train, y_train)
-    print(f"[train_model] Modèle '{model_type}' entraîné.")
+        search.fit(X_train, y_train)
+        model = search.best_estimator_
+
+        mlflow.log_params({"model_type": model_type, **search.best_params_})
+        mlflow.log_metric("best_cv_auc", search.best_score_)
+
+    else:
+        model = get_model(model_type)
+        model.fit(X_train, y_train)
+
+        mlflow.log_param("model_type", model_type)
+        mlflow.log_params(model.get_params())
+
+    if model_type == "xgboost":
+       mlflow.xgboost.log_model(
+          model,
+          name="model",
+          registered_model_name="Adult-Census-XGBoost"
+          )
+    else:
+       mlflow.sklearn.log_model(model, name="model")
+
+    print(f"[train_model] Modèle '{model_type}' entraîné et enregistré dans MLflow.")
     return model
+
 
 
 def retrain(path, model_type="xgboost", params=None, model_path="model.joblib"):
@@ -336,6 +351,13 @@ def evaluate_model(model, X_test, y_test, threshold=0.5):
         "F1": f1_score(y_test, y_pred),
         "AUC": roc_auc_score(y_test, y_proba),
     }
+    mlflow.log_metrics({
+        "accuracy": metrics["Accuracy"],
+        "precision": metrics["Précision"],
+        "recall": metrics["Rappel"],
+        "f1_score": metrics["F1"],
+        "auc": metrics["AUC"],
+    })
     for name, value in metrics.items():
         print(f"[evaluate_model] {name:<10}: {value:.3f}")
     return metrics

@@ -1,6 +1,7 @@
 import argparse
 import subprocess
 import sys
+import mlflow
 
 from prefect import flow, task
 
@@ -110,29 +111,29 @@ def code_flow():
     security_code()
     unit_tests()
 
-
 @flow(name="train")
 def train_flow():
-    X_train, X_test, y_train, y_test = prepare_task()
-    model = train_task(X_train, y_train)
-    save_task(model)
-
+    with mlflow.start_run(run_name="xgboost-train"):
+        X_train, X_test, y_train, y_test = prepare_task()
+        model = train_task(X_train, y_train)
+        save_task(model)
+        evaluate_task(model, X_test, y_test)
 
 @flow(name="evaluate")
 def evaluate_flow():
-    X_train, X_test, y_train, y_test = prepare_task()
-    model = load_task()
-    evaluate_task(model, X_test, y_test)
-
+    with mlflow.start_run(run_name="xgboost-evaluate"):
+        X_train, X_test, y_train, y_test = prepare_task()
+        model = load_task()
+        evaluate_task(model, X_test, y_test)
 
 @flow(name="all")
 def all_flow():
     code_flow()
-    X_train, X_test, y_train, y_test = prepare_task()
-    model = train_task(X_train, y_train)
-    save_task(model)
-    evaluate_task(model, X_test, y_test)
-
+    with mlflow.start_run(run_name="xgboost-all"):
+        X_train, X_test, y_train, y_test = prepare_task()
+        model = train_task(X_train, y_train)
+        save_task(model)
+        evaluate_task(model, X_test, y_test)
 
 @flow(name="api")
 def api_flow():
