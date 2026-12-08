@@ -20,6 +20,11 @@ FILES = ["model_pipeline.py", "main.py", "pipeline_prefect.py", "app.py"]
 DATA_PATH = "adult.data.csv"
 MODEL_PATH = "model.joblib"
 
+DOCKER_USER = "bochradammak"
+IMAGE_NAME = "bochra_dammak_das_i9_mlops"
+IMAGE_TAG = f"{DOCKER_USER}/{IMAGE_NAME}:latest"
+CONTAINER_NAME = "api-container"
+
 
 def run(cmd):
     """Lance une commande et lève une erreur si elle échoue."""
@@ -59,6 +64,22 @@ def clean_project():
         shutil.rmtree(folder, ignore_errors=True)
     Path(MODEL_PATH).unlink(missing_ok=True)
     print("Environnement nettoyé (cache + modèle supprimés)")
+
+
+@task(name="Docker build")
+def docker_build():
+    run(["docker", "build", "-t", IMAGE_TAG, "."])
+
+
+@task(name="Docker run")
+def docker_run():
+    subprocess.run(["docker", "rm", "-f", CONTAINER_NAME], check=False)
+    run(["docker", "run", "-d", "--name", CONTAINER_NAME, "-p", "8000:8000", IMAGE_TAG])
+
+
+@task(name="Docker push")
+def docker_push():
+    run(["docker", "push", IMAGE_TAG])
 
 
 # ---------- Tasks : données et modèle ----------
@@ -111,6 +132,7 @@ def code_flow():
     security_code()
     unit_tests()
 
+
 @flow(name="train")
 def train_flow():
     with mlflow.start_run(run_name="xgboost-train"):
@@ -119,12 +141,14 @@ def train_flow():
         save_task(model)
         evaluate_task(model, X_test, y_test)
 
+
 @flow(name="evaluate")
 def evaluate_flow():
     with mlflow.start_run(run_name="xgboost-evaluate"):
         X_train, X_test, y_train, y_test = prepare_task()
         model = load_task()
         evaluate_task(model, X_test, y_test)
+
 
 @flow(name="all")
 def all_flow():
@@ -135,9 +159,24 @@ def all_flow():
         save_task(model)
         evaluate_task(model, X_test, y_test)
 
+
 @flow(name="api")
 def api_flow():
     start_api()
+
+
+@flow(name="docker")
+def docker_flow():
+    docker_build()
+    docker_run()
+
+
+@flow(name="cd")
+def cd_flow():
+    code_flow()
+    docker_build()
+    docker_push()
+    docker_run()
 
 
 FLOWS = {
@@ -149,6 +188,8 @@ FLOWS = {
     "install": install_flow,
     "clean": clean_flow,
     "api": api_flow,
+    "docker": docker_flow,
+    "cd": cd_flow,
 }
 
 if __name__ == "__main__":

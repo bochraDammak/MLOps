@@ -243,7 +243,6 @@ def get_model(model_type="xgboost"):
     raise ValueError(f"Modèle inconnu '{model_type}'. Choix : {MODEL_CHOICES}")
 
 
-
 def train_model(X_train, y_train, model_type="xgboost", tune=False):
     """Entraîne un modèle et enregistre l'expérience dans MLflow."""
 
@@ -291,17 +290,12 @@ def train_model(X_train, y_train, model_type="xgboost", tune=False):
         mlflow.log_params(model.get_params())
 
     if model_type == "xgboost":
-       mlflow.xgboost.log_model(
-          model,
-          name="model",
-          registered_model_name="Adult-Census-XGBoost"
-          )
+        mlflow.xgboost.log_model(model, name="model", registered_model_name="Adult-Census-XGBoost")
     else:
-       mlflow.sklearn.log_model(model, name="model")
+        mlflow.sklearn.log_model(model, name="model")
 
     print(f"[train_model] Modèle '{model_type}' entraîné et enregistré dans MLflow.")
     return model
-
 
 
 def retrain(path, model_type="xgboost", params=None, model_path="model.joblib"):
@@ -351,13 +345,15 @@ def evaluate_model(model, X_test, y_test, threshold=0.5):
         "F1": f1_score(y_test, y_pred),
         "AUC": roc_auc_score(y_test, y_proba),
     }
-    mlflow.log_metrics({
-        "accuracy": metrics["Accuracy"],
-        "precision": metrics["Précision"],
-        "recall": metrics["Rappel"],
-        "f1_score": metrics["F1"],
-        "auc": metrics["AUC"],
-    })
+    mlflow.log_metrics(
+        {
+            "accuracy": metrics["Accuracy"],
+            "precision": metrics["Précision"],
+            "recall": metrics["Rappel"],
+            "f1_score": metrics["F1"],
+            "auc": metrics["AUC"],
+        }
+    )
     for name, value in metrics.items():
         print(f"[evaluate_model] {name:<10}: {value:.3f}")
     return metrics
